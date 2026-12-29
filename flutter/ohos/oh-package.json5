@@ -3,7 +3,7 @@
   "name": "tirtc-kit-example",
   "version": "0.2.0-alpha.1",
   "description": "TiRTC Flutter example for OHOS",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "dependencies": {
   },
   "overrides": {

@@ -14,6 +14,14 @@ val tirtcAndroidLocalMavenRepo: String? =
         }
         ?: providers.environmentVariable("TIRTC_FLUTTER_ANDROID_LOCAL_MAVEN").orNull
 
+fun resolveTiRtcOptionalSetting(name: String): String? =
+    providers.gradleProperty(name).orNull?.trim()?.takeIf { it.isNotEmpty() }
+        ?: providers.environmentVariable(name).orNull?.trim()?.takeIf { it.isNotEmpty() }
+
+val tirtcCustomMavenRepoUrl: String? = resolveTiRtcOptionalSetting("TIRTC_MAVEN_REPO_URL")
+val tirtcCustomMavenUsername: String? = resolveTiRtcOptionalSetting("TIRTC_MAVEN_USERNAME")
+val tirtcCustomMavenPassword: String? = resolveTiRtcOptionalSetting("TIRTC_MAVEN_PASSWORD")
+
 allprojects {
     repositories {
         if (tirtcAndroidLocalMavenRepo != null) {
@@ -23,13 +31,15 @@ allprojects {
         }
         google()
         mavenCentral()
-        maven {
-            url = uri("https://repo-sdk.tange-ai.com/repository/maven-public/")
-            credentials {
-                username =
-                    "tange_user"
-                password =
-                    "tange_user"
+        if (tirtcCustomMavenRepoUrl != null) {
+            maven {
+                url = uri(tirtcCustomMavenRepoUrl)
+                if (tirtcCustomMavenUsername != null && tirtcCustomMavenPassword != null) {
+                    credentials {
+                        username = tirtcCustomMavenUsername
+                        password = tirtcCustomMavenPassword
+                    }
+                }
             }
         }
     }
