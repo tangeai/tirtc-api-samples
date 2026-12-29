@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -5,15 +8,92 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-fun resolveTiRtcFlutterInternalReleaseKeystore(): File {
-    val override = providers.gradleProperty("TIRTC_FLUTTER_ANDROID_INTERNAL_RELEASE_KEYSTORE").orNull
-        ?: System.getenv("TIRTC_FLUTTER_ANDROID_INTERNAL_RELEASE_KEYSTORE")
-    return if (override.isNullOrBlank()) {
-        rootProject.file("tirtc-flutter-example-internal-release.keystore")
-    } else {
-        file(override.trim())
+val localSigningFile =
+    listOf(
+        rootProject.file("local.signing.properties"),
+        rootProject.file("key.properties"),
+    ).firstOrNull { it.isFile }
+
+val localSigningProperties =
+    Properties().apply {
+        if (localSigningFile != null) {
+            localSigningFile.inputStream().use { load(it) }
+        }
     }
+
+fun resolveFlutterReleaseSigningSetting(
+    envAndPropNames: List<String>,
+    localPropKey: String,
+): Pair<String, Boolean>? {
+    for (name in envAndPropNames) {
+        val fromGradle = providers.gradleProperty(name).orNull?.trim()?.takeIf { it.isNotEmpty() }
+        if (fromGradle != null) {
+            return fromGradle to false
+        }
+    }
+    for (name in envAndPropNames) {
+        val fromEnv = providers.environmentVariable(name).orNull?.trim()?.takeIf { it.isNotEmpty() }
+        if (fromEnv != null) {
+            return fromEnv to false
+        }
+    }
+    val fromLocal = localSigningProperties.getProperty(localPropKey)?.trim()?.takeIf { it.isNotEmpty() }
+    if (fromLocal != null) {
+        return fromLocal to true
+    }
+    return null
 }
+
+val releaseStoreFileEntry =
+    resolveFlutterReleaseSigningSetting(
+        listOf(
+            "TIRTC_FLUTTER_ANDROID_RELEASE_STORE_FILE",
+            "TIRTC_FLUTTER_ANDROID_INTERNAL_RELEASE_KEYSTORE",
+        ),
+        "storeFile",
+    )
+val releaseStorePassword =
+    resolveFlutterReleaseSigningSetting(
+        listOf("TIRTC_FLUTTER_ANDROID_RELEASE_STORE_PASSWORD"),
+        "storePassword",
+    )?.first
+val releaseKeyAlias =
+    resolveFlutterReleaseSigningSetting(
+        listOf("TIRTC_FLUTTER_ANDROID_RELEASE_KEY_ALIAS"),
+        "keyAlias",
+    )?.first
+val releaseKeyPassword =
+    resolveFlutterReleaseSigningSetting(
+        listOf("TIRTC_FLUTTER_ANDROID_RELEASE_KEY_PASSWORD"),
+        "keyPassword",
+    )?.first
+val releaseSigningValues = listOf(releaseStoreFileEntry?.first, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+val hasAnyReleaseSigning = releaseSigningValues.any { it != null }
+val hasCompleteReleaseSigning = releaseSigningValues.all { it != null }
+if (hasAnyReleaseSigning && !hasCompleteReleaseSigning) {
+    throw GradleException(
+        "Incomplete Flutter Android release signing config: set " +
+            "TIRTC_FLUTTER_ANDROID_RELEASE_STORE_FILE, TIRTC_FLUTTER_ANDROID_RELEASE_STORE_PASSWORD, " +
+            "TIRTC_FLUTTER_ANDROID_RELEASE_KEY_ALIAS, and TIRTC_FLUTTER_ANDROID_RELEASE_KEY_PASSWORD " +
+            "(or configure local.signing.properties / key.properties).",
+    )
+}
+val resolvedReleaseStoreFile =
+    releaseStoreFileEntry?.let { (rawPath, fromLocalProperties) ->
+        val rawFile = File(rawPath)
+        val candidate =
+            if (rawFile.isAbsolute) {
+                rawFile
+            } else if (fromLocalProperties && localSigningFile != null) {
+                localSigningFile.parentFile.resolve(rawPath)
+            } else {
+                rootProject.file(rawPath)
+            }
+        if (!candidate.isFile) {
+            throw GradleException("Flutter Android release keystore file does not exist: ${candidate.path}")
+        }
+        candidate
+    }
 
 android {
     namespace = "com.tange.ai.tirtc_example"
@@ -41,17 +121,24 @@ android {
     }
 
     signingConfigs {
-        create("internalRelease") {
-            storeFile = resolveTiRtcFlutterInternalReleaseKeystore()
-            storePassword = "tirtc-internal"
-            keyAlias = "tirtc-flutter-example-internal-release"
-            keyPassword = "tirtc-internal"
+        if (resolvedReleaseStoreFile != null) {
+            create("release") {
+                storeFile = resolvedReleaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("internalRelease")
+            signingConfig =
+                if (resolvedReleaseStoreFile != null) {
+                    signingConfigs.getByName("release")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
             ndk.abiFilters.clear()
             ndk.abiFilters.addAll(listOf("arm64-v8a"))
         }
