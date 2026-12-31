@@ -2,6 +2,7 @@
   "name": "tirtc-electron-example",
   "version": "1.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "main": "dist/main.js",
   "scripts": {
     "build": "node script/build.mjs",
@@ -9,7 +10,7 @@
     "package:dir": "electron-builder --dir --config electron-builder.config.cjs"
   },
   "dependencies": {
-    "tirtc-electron": "2.5.0"
+    "tirtc-electron": "https://github.com/tangeai/tirtc-sdk-electron/releases/download/v2.6.10/tirtc-electron-2.6.10.tgz"
   },
   "devDependencies": {
     "electron": "43.3.0",
