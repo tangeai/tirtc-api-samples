@@ -121,7 +121,7 @@ android {
 
 
 dependencies {
-    implementation("com.tange.ai:tirtc:2.6.8")
+    implementation("com.tange.ai:tirtc:2.6.9")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
