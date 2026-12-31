@@ -3,8 +3,8 @@ packages:
     dependency: direct main
     description:
       path: .
-      ref: v2.6.8
-      resolved-ref: 01b25e414048b9d36fe402c42933bdaeda1253d6
+      ref: v2.6.10
+      resolved-ref: 35f2a90c6ebc3ac574a879137602a824a88113c7
       url: https://github.com/tangeai/tirtc-sdk-flutter.git
     source: git
-    version: 2.6.8
+    version: 2.6.10
